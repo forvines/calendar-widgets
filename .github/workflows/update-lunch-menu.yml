@@ -8,8 +8,9 @@ on:
       - '.github/workflows/update-lunch-menu.yml'
       - 'scripts/update_lunch_menu.py'
   schedule:
-    # Roughly 7:15-8:15 AM Pacific depending on daylight saving time.
-    - cron: '15 15 * * *'
+    # Check four times daily. GitHub schedules can run late, and the school
+    # commonly replaces the monthly PDF near the end/start of a month.
+    - cron: '15 3,9,15,21 * * *'
 
 permissions:
   contents: write
