@@ -43,10 +43,14 @@ function displayDate(parts) {
   }).format(d);
 }
 
-function setMeal(el, value) {
+function setMeal(el, value, emptyText = 'No lunch listed') {
   const text = String(value || '').trim();
-  el.textContent = text || 'No lunch listed';
+  el.textContent = text || emptyText;
   el.classList.toggle('empty', !text);
+}
+
+function monthKey(parts) {
+  return `${parts.year}-${parts.month}`;
 }
 
 async function load() {
@@ -61,8 +65,34 @@ async function load() {
     const data = await res.json();
     const days = data?.days && typeof data.days === 'object' ? data.days : {};
 
-    setMeal(todayMeal, days[keyFromParts(today)]);
-    setMeal(tomorrowMeal, days[keyFromParts(tomorrow)]);
+    const todayKey = keyFromParts(today);
+    const tomorrowKey = keyFromParts(tomorrow);
+    const sourceMonth = typeof data.menuMonth === 'string' ? data.menuMonth : '';
+    const tomorrowMonth = monthKey(tomorrow);
+    const tomorrowMissingBecauseSourceIsOld =
+      !String(days[tomorrowKey] || '').trim() &&
+      sourceMonth &&
+      sourceMonth < tomorrowMonth;
+
+    setMeal(todayMeal, days[todayKey]);
+    setMeal(
+      tomorrowMeal,
+      days[tomorrowKey],
+      tomorrowMissingBecauseSourceIsOld
+        ? `${displayDate(tomorrow).split(',')[1]?.trim()?.split(' ')[0] || 'Next'} menu not published yet`
+        : 'No lunch listed'
+    );
+
+    if (tomorrowMissingBecauseSourceIsOld) {
+      widget.classList.add('is-error');
+      const monthName = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'UTC',
+        month: 'long',
+      }).format(new Date(Date.UTC(Number(tomorrow.year), Number(tomorrow.month) - 1, 1)));
+      status.textContent = `School's public PDF is still ${sourceMonth}; waiting for ${monthName} menu.`;
+      status.classList.add('visible');
+      return;
+    }
 
     const updated = data.updatedAt ? new Date(data.updatedAt) : null;
     if (updated && !Number.isNaN(updated.getTime())) {
