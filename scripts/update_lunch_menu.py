@@ -20,7 +20,7 @@ import fitz  # PyMuPDF
 
 SOURCE_URL = "https://www.cascadechristian.org/editoruploads/files/mcalder/menus/LunchMenu.pdf"
 OUTPUT = Path("public/data/lunch-menu.json")
-PARSER_VERSION = 4
+PARSER_VERSION = 5
 PACIFIC = ZoneInfo("America/Los_Angeles")
 MONTHS = {
     name.lower(): number
@@ -163,6 +163,56 @@ def parse_days_from_text(text: str, month: int, year: int) -> dict[str, str]:
     return dict(sorted(days.items()))
 
 
+def parse_days_from_table(page, month: int, year: int) -> dict[str, str] | None:
+    """Prefer the PDF's actual cell borders over weekday-label approximations.
+
+    Require a weekday header, the expected number of calendar rows and enough
+    matching date labels to verify alignment. Templates without a recognizable
+    grid (or with unexpected date labels) retain the existing parser fallback.
+    """
+    weeks = [
+        week for week in calendar.Calendar(firstweekday=calendar.MONDAY).monthdayscalendar(year, month)
+        if any(week[:5])
+    ]
+    expected = sum(bool(day) for week in weeks for day in week[:5])
+    try:
+        tables = page.find_tables().tables
+        for table in tables:
+            if table.col_count != 5 or table.row_count != len(weeks) + 1:
+                continue
+            rows = table.extract()
+            if len(rows) != len(weeks) + 1 or any(len(row) != 5 for row in rows):
+                continue
+            if [(cell or "").strip().casefold() for cell in rows[0]] != [day.casefold() for day in WEEKDAYS]:
+                continue
+
+            days: dict[str, str] = {}
+            matched_dates = 0
+            valid = True
+            for week, row in zip(weeks, rows[1:]):
+                for day, cell in zip(week[:5], row):
+                    if not day:
+                        continue
+                    if cell is None:  # merged or missing table cell
+                        valid = False
+                        break
+                    lines = [line.strip() for line in cell.splitlines() if line.strip()]
+                    if lines and re.fullmatch(r"(?:[1-9]|[12]\d|3[01])", lines[0]):
+                        if int(lines.pop(0)) != day:
+                            valid = False
+                            break
+                        matched_dates += 1
+                    days[f"{year:04d}-{month:02d}-{day:02d}"] = "\n".join(lines)
+                if not valid:
+                    break
+            # Permit a missing week of labels, but never accept a shifted grid.
+            if valid and matched_dates >= max(10, expected - 5):
+                return dict(sorted(days.items()))
+    except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+        print(f"Lunch table extraction unavailable; using fallback: {exc}")
+    return None
+
+
 def parse_days(pdf_bytes: bytes) -> tuple[dict[str, str], int, int]:
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     if doc.page_count < 1:
@@ -178,6 +228,10 @@ def parse_days(pdf_bytes: bytes) -> tuple[dict[str, str], int, int]:
         if calendar.weekday(year, month, day) < 5
     )
     minimum_dates = max(10, min(15, expected_weekdays - 5))
+    table_days = parse_days_from_table(page, month, year)
+    if table_days is not None:
+        return table_days, month, year
+
     text_days = parse_days_from_text(text, month, year)
     if len(text_days) == expected_weekdays:
         return text_days, month, year
@@ -415,3 +469,4 @@ if __name__ == "__main__":
     except Exception as exc:  # Fail only when no usable current-month fallback exists.
         print(f"Lunch menu import failed: {exc}", file=sys.stderr)
         raise
+
