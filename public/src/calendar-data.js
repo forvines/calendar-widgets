@@ -33,7 +33,7 @@ export async function loadCalendarData({
     return { ...data, source: 'live' };
   } catch (error) {
     if (error instanceof CalendarDataError && error.code === 'CALENDAR_NOT_CONFIGURED') {
-      return { ...mockProvider(anchor), source: 'mock' };
+      return { ...mockProvider(anchor), source: 'mock', partial: false, failedCalendarIds: [] };
     }
     throw error;
   }
@@ -64,9 +64,15 @@ async function fetchLiveCalendarData({ fetchImpl, anchor }) {
     throw new CalendarDataError('The calendar service returned an invalid response.');
   }
 
+  const knownIds = new Set(body.calendars.map(calendar => calendar.id));
+  const failedIds = new Set((Array.isArray(body.failedCalendarIds) ? body.failedCalendarIds : [])
+    .filter(id => knownIds.has(id)));
   return {
     calendars: body.calendars,
-    events: body.events.map(normalizeEvent).filter(Boolean),
+    events: body.events.map(normalizeEvent)
+      .filter(event => event && !failedIds.has(event.calendarId)),
+    partial: body.partial === true || failedIds.size > 0,
+    failedCalendarIds: [...failedIds],
   };
 }
 
@@ -120,3 +126,4 @@ export class CalendarDataError extends Error {
     this.status = status;
   }
 }
+
