@@ -1,8 +1,9 @@
-import { metarCategory } from './aviation-core.js';
+import { categoryFromForecast, metarCategory } from './aviation-core.js';
 import { MOCK_AVIATION } from './aviation-mock.js';
 
 const METAR_REFRESH_MS = 30 * 60 * 1000;
 const TAF_REFRESH_MS = 4 * 60 * 60 * 1000;
+const METAR_AGE_CHECK_MS = 60 * 1000;
 const INTERACTION_FLOOR_MS = 5 * 60 * 1000; // client-side floor; server enforces its own
 const params = new URLSearchParams(window.location.search);
 const ACCESS_TOKEN = params.get('k') || '';
@@ -36,7 +37,7 @@ async function loadType(type, { force = false } = {}) {
   strip.classList.remove('is-error');
 
   if (MOCK) {
-    if (!type || type === 'metar') { metarRows = buildMetar(MOCK_AVIATION); lastMetarFetch = Date.now(); }
+    if (!type || type === 'metar') { metarRows = buildMetar({ metar: MOCK_AVIATION.metar.map(m => ({ ...m, observed: new Date().toISOString() })) }); lastMetarFetch = Date.now(); }
     if (!type || type === 'taf') { tafRows = buildTaf(MOCK_AVIATION); }
     render();
     return;
@@ -61,15 +62,32 @@ function buildMetar(body) {
   const stations = (Array.isArray(body.metar) ? body.metar : []).map(m => ({
     icao: m.icao || '—',
     category: metarCategory(m),
+    report: m,
   }));
   return stations.length ? [{ kind: 'METAR', stations }] : [];
+}
+
+// Reevaluate age even if a network error prevents the next METAR fetch.
+// Only redraw when a displayed category changes, preserving scroll otherwise.
+function refreshMetarCategories() {
+  let changed = false;
+  for (const row of metarRows) {
+    for (const station of row.stations) {
+      const category = metarCategory(station.report);
+      if (category !== station.category) {
+        station.category = category;
+        changed = true;
+      }
+    }
+  }
+  if (changed) render();
 }
 
 function buildTaf(body) {
   return (Array.isArray(body.taf) ? body.taf : []).map(t => {
     const sections = Array.isArray(t.forecast) ? t.forecast : [];
     const periods = sections.map(sec => ({
-      category: metarCategory({ visibility: sec.visibility, clouds: sec.clouds }),
+      category: categoryFromForecast(sec),
       time: transitionTime(sec),
     }));
     return {
@@ -129,3 +147,5 @@ loadType('metar');
 loadType('taf');
 window.setInterval(() => loadType('metar'), METAR_REFRESH_MS);
 window.setInterval(() => loadType('taf'), TAF_REFRESH_MS);
+
+window.setInterval(refreshMetarCategories, METAR_AGE_CHECK_MS);
