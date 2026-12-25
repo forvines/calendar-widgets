@@ -75,10 +75,42 @@ export function formatVisibility(visibility) {
   return Number.isFinite(visibility.miles) ? `${visibility.miles} SM` : '—';
 }
 
-// Compact category for a METAR: prefer the API's flight_category, else derive
-// it the same way TAF sections are categorized.
-export function metarCategory(report) {
-  if (!report) return '—';
-  return report.flight_category
-    || categoryFromForecast({ visibility: report.visibility, clouds: report.clouds });
+// A cached METAR is not current merely because the Worker served it recently.
+// Match the two-hour stale threshold used by the Pi regional display.
+const METAR_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const METAR_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
+const FLIGHT_CATEGORIES = ['VFR', 'MVFR', 'IFR', 'LIFR'];
+const CEILING_CODES = ['BKN', 'OVC', 'VV'];
+const CLEAR_CODES = ['SKC', 'CLR', 'NSC', 'NCD'];
+const NON_CEILING_CODES = ['FEW', 'SCT'];
+
+function nonnegativeNumber(value) {
+  return Number.isFinite(value) && value >= 0;
+}
+
+// METARs, unlike TAF change groups, must supply enough measured information
+// to establish an exact category. Missing sky is not the same as clear sky.
+export function metarCategory(report, now = Date.now()) {
+  if (!report) return 'UNK';
+  const observed = typeof report.observed === 'string' ? Date.parse(report.observed) : NaN;
+  if (!Number.isFinite(observed) || observed > now + METAR_FUTURE_TOLERANCE_MS) return 'UNK';
+  if (now - observed > METAR_MAX_AGE_MS) return 'STALE';
+
+  if (FLIGHT_CATEGORIES.includes(report.flight_category)) return report.flight_category;
+
+  const visibility = report.visibility?.miles;
+  const visibilityKnown = nonnegativeNumber(visibility);
+  const clouds = Array.isArray(report.clouds) ? report.clouds : [];
+  const validClouds = clouds.filter(cloud =>
+    CEILING_CODES.includes(cloud?.code) && nonnegativeNumber(cloud.feet));
+  const ceiling = ceilingFromClouds(validClouds)?.feet;
+  // Either measured LIFR threshold alone establishes the worst category.
+  if ((visibilityKnown && visibility < 1) || (Number.isFinite(ceiling) && ceiling < 500)) return 'LIFR';
+
+  const skyKnown = clouds.length > 0 && clouds.every(cloud =>
+    CLEAR_CODES.includes(cloud?.code)
+    || ([...CEILING_CODES, ...NON_CEILING_CODES].includes(cloud?.code) && nonnegativeNumber(cloud.feet)));
+  if (!visibilityKnown || !skyKnown) return 'UNK';
+
+  return categoryFromForecast({ visibility: { miles: visibility }, clouds: validClouds });
 }
