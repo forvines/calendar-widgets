@@ -53,13 +53,6 @@ describe('aviation report formatting', () => {
     expect(formatVisibility()).toBe('—');
   });
 
-  it('derives a METAR category, preferring the API flight_category', () => {
-    expect(metarCategory({ flight_category: 'IFR' })).toBe('IFR');
-    expect(metarCategory({ visibility: { miles: 10 }, clouds: [] })).toBe('VFR');
-    expect(metarCategory({ visibility: { miles: 0.5 }, clouds: [] })).toBe('LIFR');
-    expect(metarCategory(null)).toBe('—');
-  });
-
   it('combines decoded conditions and handles empty reports', () => {
     expect(conditionsText([{ text: 'Light rain' }, { code: 'BR' }]))
       .toBe('Light rain, BR');
@@ -79,5 +72,40 @@ describe('aviation report formatting', () => {
         to: '2026-09-01T00:00:00Z',
       },
     } })).toBe('TEMPO 31/20Z–01/00Z');
+  });
+});
+
+
+// METAR observations require fresh, complete data before assigning a category.
+const now = Date.parse('2026-12-25T09:00:00Z');
+const observed = '2026-12-25T08:56:00Z';
+
+describe('METAR completeness and freshness', () => {
+  it.each([
+    [{}, 'UNK'],
+    [{ visibility: { miles: 10 }, clouds: [] }, 'UNK'],
+    [{ visibility: { miles: 10 }, clouds: [{ code: 'OVC' }] }, 'UNK'],
+    [{ visibility: { miles: 10 }, clouds: [{ code: 'OVC', feet: -1 }] }, 'UNK'],
+    [{ visibility: { miles: 10 }, clouds: [{ code: 'XXX' }] }, 'UNK'],
+    [{ visibility: { miles: -1 }, clouds: [{ code: 'CLR' }] }, 'UNK'],
+    [{ clouds: [{ code: 'BKN', feet: 800 }] }, 'UNK'],
+    [{ clouds: [{ code: 'VV', feet: 200 }] }, 'LIFR'],
+    [{ visibility: { miles: 0.5 }, clouds: [] }, 'LIFR'],
+    [{ visibility: { miles: 10 }, clouds: [{ code: 'CLR' }] }, 'VFR'],
+    [{ visibility: { miles: 3 }, clouds: [{ code: 'SCT', feet: 4000 }] }, 'MVFR'],
+    [{ visibility: { miles: 10 }, clouds: [{ code: 'BKN', feet: 800 }] }, 'IFR'],
+    [{ flight_category: 'MVFR' }, 'MVFR'],
+    [{ flight_category: 'UNKNOWN', visibility: { miles: 10 } }, 'UNK'],
+  ])('classifies fresh METAR %# as %s', (report, category) => {
+    expect(metarCategory({ ...report, observed }, now)).toBe(category);
+  });
+
+  it('does not color missing, malformed, future or stale observations green', () => {
+    expect(metarCategory(null, now)).toBe('UNK');
+    expect(metarCategory({ flight_category: 'VFR' }, now)).toBe('UNK');
+    expect(metarCategory({ flight_category: 'VFR', observed: 'invalid' }, now)).toBe('UNK');
+    expect(metarCategory({ flight_category: 'VFR', observed: '2026-12-25T09:10:00Z' }, now)).toBe('UNK');
+    expect(metarCategory({ flight_category: 'VFR', observed: '2026-12-25T07:00:00Z' }, now)).toBe('VFR');
+    expect(metarCategory({ flight_category: 'VFR', observed: '2026-12-25T06:59:59Z' }, now)).toBe('STALE');
   });
 });
