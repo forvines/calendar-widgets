@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeMetar, normalizeTaf } from '../../worker/aviation-awc.js';
+import { metarCategory } from '../../public/widgets/aviation-core.js';
 
 describe('AWC METAR normalization', () => {
   it('maps AWC fields into the CheckWX shape', () => {
@@ -26,6 +27,23 @@ describe('AWC METAR normalization', () => {
     const out = normalizeMetar({ icaoId: 'KXXX', wdir: 'VRB', wspd: 3, visib: '3' });
     expect(out.wind).toEqual({ direction: 'VRB', speed: { kts: 3 } });
     expect(out.visibility).toEqual({ miles: 3 });
+  });
+
+  it('uses the observation time rather than a later report timestamp', () => {
+    const out = normalizeMetar({
+      icaoId: 'KPLU', obsTime: 1798188960, reportTime: '2026-12-25T09:05:00Z',
+    });
+    expect(out.observed).toBe(new Date(1798188960 * 1000).toISOString());
+    expect(normalizeMetar({ icaoId: 'KPLU', reportTime: '2026-12-25T09:05:00Z' }).observed)
+      .toBe('2026-12-25T09:05:00Z');
+  });
+
+  it('does not assign VFR to a remarks-only observation', () => {
+    const report = normalizeMetar({
+      icaoId: 'KPWT', reportTime: '2026-12-25T08:56:00Z',
+      rawOb: 'METAR KPWT 250856Z AUTO RMK AO2 SLPNO 6//// PWINO FZRANO $',
+    });
+    expect(metarCategory(report, Date.parse('2026-12-25T09:00:00Z'))).toBe('UNK');
   });
 
   it('returns null for a report with no station id', () => {
@@ -58,3 +76,4 @@ describe('AWC TAF normalization', () => {
     expect(normalizeTaf({})).toBeNull();
   });
 });
+
