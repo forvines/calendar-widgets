@@ -1,16 +1,11 @@
 {
   "source": "https://www.cascadechristian.org/editoruploads/files/mcalder/menus/LunchMenu.pdf",
   "menuMonth": "2027-01",
-  "updatedAt": "2026-12-19T00:24:51.011467Z",
+  "updatedAt": "2026-12-25T15:42:33.529338Z",
   "sourceLastModified": "Fri, 18 Dec 2026 23:57:46 GMT",
   "sourceSha256": "129e227605d1a16772a0d7b79bb05f893bc5a37671a63d5b9a098a072a1557da",
-  "parserVersion": 4,
+  "parserVersion": 5,
   "days": {
-    "2026-11-03": "Chicken\nTaquitos\nFiesta Corn\nw/Black Beans\nFruit",
-    "2026-11-04": "Belgian Waffle\nBacon\nScrambled\nEggs\nFruit",
-    "2026-11-05": "Cheeseburger\nChips\nVeggie/Fruit\nTreat",
-    "2026-11-06": "No School",
-    "2026-11-09": "Chicken\nTeriyaki\nRice\nEgg Roll\nVeggie/Fruit",
     "2026-11-10": "Beef & Bean\nBurrito\nChips &\nGuacamole\nVeggie/Fruit",
     "2026-11-11": "No School\nVeterans Day",
     "2026-11-12": "BBQ Pulled\nChicken\nSandwich\nMac & Cheese\nVeggie/Fruit",
@@ -49,17 +44,17 @@
     "2026-12-29": "Christmas\nBreak",
     "2026-12-30": "Christmas\nBreak",
     "2026-12-31": "Christmas\nBreak",
-    "2027-01-01": "No School\nHappy\nYear!",
+    "2027-01-01": "No School\nHappy New\nYear!",
     "2027-01-04": "No School",
     "2027-01-05": "Chicken\nTaquitos\nFiesta Corn\nw/Black Beans\nFruit",
-    "2027-01-06": "Sausage, Egg,\nCheese Biscuit\nHash Brown\nYogurt\nFruit",
-    "2027-01-07": "& Chicken Strips\nMac & Cheese\nGreen Beans\nFruit",
+    "2027-01-06": "Sausage, Egg, &\nCheese Biscuit\nHash Brown\nYogurt\nFruit",
+    "2027-01-07": "Chicken Strips\nMac & Cheese\nGreen Beans\nFruit",
     "2027-01-08": "Cheese Pizza\nVeggie/Fruit\nTreat",
     "2027-01-11": "Chicken\nTeriyaki\nVeggie Fried\nRice\nEgg Roll\nFruit",
     "2027-01-12": "Chicken\nEnchiladas\nSpanish Rice\nVeggie/Fruit",
     "2027-01-13": "Belgian Waffle\nSausage Links\nEgg Bite\nFruit",
     "2027-01-14": "Cheeseburger\nChips\nVeggie/Fruit",
-    "2027-01-15": "Pepperoni\nVeggie/Fruit\nTreat",
+    "2027-01-15": "Pepperoni Pizza\nVeggie/Fruit\nTreat",
     "2027-01-18": "MLK Day\nNo School",
     "2027-01-19": "Chicken &\nCheese Mini\nTacos\nRefried Beans\nVeggie/Fruit",
     "2027-01-20": "Blueberry\nMuffin\nBacon\nScramble Eggs\nFruit",
@@ -69,6 +64,6 @@
     "2027-01-26": "No School",
     "2027-01-27": "Biscuit &\nSausage Gravy\nHash Brown\nYogurt\nFruit",
     "2027-01-28": "Chicken Burger\nChips\nVeggie/Fruit",
-    "2027-01-29": "Pepperoni\nVeggie/Fruit\nTreat"
+    "2027-01-29": "Pepperoni Pizza\nVeggie/Fruit\nTreat"
   }
 }
