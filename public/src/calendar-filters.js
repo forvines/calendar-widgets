@@ -1,4 +1,5 @@
-export function renderCalendarFilters(container, calendars, state, onChange) {
+export function renderCalendarFilters(container, calendars, state, onChange, failedCalendarIds = []) {
+  const unavailable = new Set(failedCalendarIds);
   const sorted = [...calendars].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   container.innerHTML = '';
 
@@ -17,6 +18,16 @@ export function renderCalendarFilters(container, calendars, state, onChange) {
     label.textContent = calendar.name;
 
     button.append(dot, label);
+    if (unavailable.has(calendar.id)) {
+      // Unavailable is independent of the user's chosen visibility filter.
+      button.classList.add('is-unavailable-calendar');
+      button.title = `${calendar.name}: calendar unavailable`;
+      button.setAttribute('aria-label', `${calendar.name} (unavailable)`);
+      const badge = document.createElement('span');
+      badge.className = 'calendar-unavailable-label';
+      badge.textContent = 'Unavailable';
+      button.append(badge);
+    }
     updateButton(button, state.isVisible(calendar.id));
 
     button.addEventListener('click', () => {
@@ -33,3 +44,4 @@ function updateButton(button, visible) {
   button.classList.toggle('is-hidden-calendar', !visible);
   button.setAttribute('aria-pressed', visible ? 'true' : 'false');
 }
+
