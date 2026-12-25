@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/update-lunch-menu.yml'
       - 'scripts/update_lunch_menu.py'
+      - 'scripts/test_update_lunch_menu.py'
   schedule:
     # Check four times daily. GitHub schedules can run late, and the school
     # commonly replaces the monthly PDF near the end/start of a month.
@@ -30,6 +31,9 @@ jobs:
 
       - name: Install PDF parser
         run: python -m pip install --disable-pip-version-check pymupdf==1.26.4
+
+      - name: Test lunch menu parser
+        run: python -m unittest discover -s scripts -p 'test_update_lunch_menu.py' -v
 
       - name: Import current lunch menu
         run: python scripts/update_lunch_menu.py
