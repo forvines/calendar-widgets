@@ -114,3 +114,16 @@ export function metarCategory(report, now = Date.now()) {
 
   return categoryFromForecast({ visibility: { miles: visibility }, clouds: validClouds });
 }
+
+
+// A forecast is current only inside the actual bulletin validity window.
+// Cache age and the time of a successful fetch cannot establish validity.
+export function tafStatus(report, now = Date.now()) {
+  const from = typeof report?.period?.from === 'string' ? Date.parse(report.period.from) : NaN;
+  const to = typeof report?.period?.to === 'string' ? Date.parse(report.period.to) : NaN;
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from
+    || !Array.isArray(report?.forecast) || !report.forecast.length) return 'NO_FORECAST';
+  if (now >= to) return 'STALE';
+  if (now < from) return 'NOT_YET_VALID';
+  return 'CURRENT';
+}
