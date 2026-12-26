@@ -17,6 +17,7 @@ const accordion = document.querySelector('#monthAccordion');
 // Google Calendar appear on a passive wall display without manual interaction.
 const AUTO_REFRESH_MINUTES = 10;
 
+let currentPopup = null;
 let currentMonth = null; // live accordion instance, so reloads can replace it
 let currentState = null;
 let currentCalendarIds = new Set();
@@ -83,13 +84,15 @@ function initializeCalendar(data) {
   // retained. In an all-failed response, show no empty-looking schedule.
   if (currentMonth && typeof currentMonth.destroy === 'function') currentMonth.destroy();
   currentMonth = null;
+  currentPopup?.destroy();
+  currentPopup = null;
   if (allUnavailable || (openCalendarId && (failedIds.has(openCalendarId) || !ids.has(openCalendarId)))) {
     document.querySelector('#eventOverlay').hidden = true;
     openCalendarId = null;
   }
   accordion.hidden = allUnavailable;
   if (!allUnavailable) {
-    const popup = createEventPopup({
+    const popup = currentPopup = createEventPopup({
       overlay: document.querySelector('#eventOverlay'),
       closeButton: document.querySelector('#eventClose'),
       calendars,
