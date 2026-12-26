@@ -22,9 +22,10 @@ export function createEventPopup({ overlay, closeButton, calendars }) {
   }
 
   closeButton.addEventListener('click', close);
-  overlay.addEventListener('click', event => {
+  function handleOverlayClick(event) {
     if (event.target === overlay) close();
-  });
+  }
+  overlay.addEventListener('click', handleOverlayClick);
 
   return {
     open(event) {
@@ -38,5 +39,9 @@ export function createEventPopup({ overlay, closeButton, calendars }) {
       overlay.hidden = false;
     },
     close,
+    destroy() {
+      closeButton.removeEventListener('click', close);
+      overlay.removeEventListener('click', handleOverlayClick);
+    },
   };
 }
