@@ -68,6 +68,9 @@ export function createMonthAccordion({
   let expandedKey = weekKey(currentWeekStart); // current week expanded by default
   let expandedWeekView = null; // live FullCalendar instance for the open week
   let appending = false;
+  let disposed = false;
+  let mountFrame = null;
+  let appendFrame = null;
 
   function styleEventEl(el, event) {
     const color = calendarMap.get(event.calendarId)?.color || '#7baaf7';
@@ -84,6 +87,10 @@ export function createMonthAccordion({
   }
 
   function destroyExpandedView() {
+    if (mountFrame !== null) {
+      cancelAnimationFrame(mountFrame);
+      mountFrame = null;
+    }
     if (expandedWeekView) {
       expandedWeekView.destroy();
       expandedWeekView = null;
@@ -91,6 +98,7 @@ export function createMonthAccordion({
   }
 
   function render({ preserveScroll = true } = {}) {
+    if (disposed) return;
     const savedScroll = preserveScroll ? container.scrollTop : 0;
     destroyExpandedView();
     container.innerHTML = '';
@@ -140,8 +148,9 @@ export function createMonthAccordion({
       // Mount the detailed TimeGrid for this specific week. Deferred to the
       // next frame so the element is in the DOM and sized before FullCalendar
       // measures it.
-      requestAnimationFrame(() => {
-        destroyExpandedView();
+      mountFrame = requestAnimationFrame(() => {
+        mountFrame = null;
+        if (disposed) return;
         expandedWeekView = createWeekCalendar({
           element: frame,
           events,
@@ -151,7 +160,6 @@ export function createMonthAccordion({
           onEventClick,
           weekStart,
         });
-        requestAnimationFrame(() => expandedWeekView && expandedWeekView.updateSize());
       });
     } else {
       block.appendChild(renderCompactWeek(weekStart));
@@ -250,16 +258,20 @@ export function createMonthAccordion({
     render({ preserveScroll: true });
   }
 
-  container.addEventListener('scroll', () => {
-    if (appending) return;
+  function handleScroll() {
+    if (disposed || appending) return;
     const remaining = container.scrollHeight - container.scrollTop - container.clientHeight;
     if (remaining > 260) return;
 
     appending = true;
     renderedWeeks += config.rolling.appendWeeks;
     render({ preserveScroll: true });
-    requestAnimationFrame(() => { appending = false; });
-  }, { passive: true });
+    appendFrame = requestAnimationFrame(() => {
+      appendFrame = null;
+      appending = false;
+    });
+  }
+  container.addEventListener('scroll', handleScroll, { passive: true });
 
   render({ preserveScroll: false });
 
@@ -275,7 +287,12 @@ export function createMonthAccordion({
       render({ preserveScroll: false });
     },
     destroy() {
+      if (disposed) return;
+      disposed = true;
+      container.removeEventListener('scroll', handleScroll);
+      if (appendFrame !== null) cancelAnimationFrame(appendFrame);
       destroyExpandedView();
+      container.innerHTML = '';
     },
   };
 }
