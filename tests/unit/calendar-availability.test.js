@@ -55,7 +55,7 @@ async function setup(body) {
   vi.setSystemTime(new Date('2026-12-25T12:15:00Z'));
   vi.clearAllMocks();
   controls.createMonthAccordion.mockImplementation(() => ({ destroy: vi.fn(), setVisibleCalendars: vi.fn(), goToToday: vi.fn() }));
-  controls.createEventPopup.mockReturnValue({ open: vi.fn() });
+  controls.createEventPopup.mockImplementation(() => ({ open: vi.fn(), destroy: vi.fn() }));
   const elems = Object.fromEntries(['#calendarStatus', '#calendarRetry', '#calendarContent', '#reloadButton',
     '#calendarNotice', '#monthAccordion', '#app', '#eventOverlay', '#eventClose', '#calendarFilters', '#sampleDataBadge']
     .map(id => [id, element()]));
@@ -122,6 +122,18 @@ describe('calendar entrypoint and filter behavior', () => {
     setResponse({ calendars, events: [events[0]], partial: true, failedCalendarIds: ['b'] });
     await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
     expect(elems['#eventOverlay'].hidden).toBe(true);
+  });
+
+  it('tears down popup controls after successful refreshes, including all-failed feeds', async () => {
+    const { setResponse } = await setup({ calendars, events, partial: false, failedCalendarIds: [] });
+    const first = controls.createEventPopup.mock.results[0].value;
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(first.destroy).toHaveBeenCalledTimes(1);
+    const second = controls.createEventPopup.mock.results[1].value;
+    setResponse({ calendars, events: [], partial: true, failedCalendarIds: ['a', 'b'] });
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(second.destroy).toHaveBeenCalledTimes(1);
+    expect(controls.createEventPopup).toHaveBeenCalledTimes(2);
   });
 
   it('flags a failed whole silent refresh without claiming the old schedule is current', async () => {
