@@ -51,7 +51,8 @@ export function normalizeMetar(awc) {
     wind: toWind(awc.wdir, awc.wspd, awc.wgst),
     visibility: toVisibility(awc.visib),
     clouds: toClouds(awc.clouds),
-    observed: awc.reportTime || isoFromEpochSeconds(awc.obsTime),
+    // Measurement time, not the time a cached response was served.
+    observed: isoFromEpochSeconds(awc.obsTime) || awc.reportTime,
   };
   if (Number.isFinite(awc.temp)) out.temperature = { celsius: awc.temp };
   if (Number.isFinite(awc.dewp)) out.dewpoint = { celsius: awc.dewp };
@@ -90,3 +91,4 @@ export function normalizeTaf(awc) {
     forecast,
   };
 }
+

@@ -167,7 +167,10 @@ export function createWeekCalendar({
   // v6's global build injects CSS asynchronously; the calendar may render
   // before its container has final dimensions. Force a re-layout once the
   // current frame settles so the grid paints correctly on first load.
-  requestAnimationFrame(() => calendar.updateSize());
+  let resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = null;
+    calendar.updateSize();
+  });
 
   return {
     setVisibleCalendars(ids) {
@@ -175,6 +178,7 @@ export function createWeekCalendar({
       refreshEvents();
     },
     destroy() {
+      if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
       calendar.destroy();
     },
   };

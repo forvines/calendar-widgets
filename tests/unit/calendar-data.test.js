@@ -37,6 +37,30 @@ describe('calendar API data loading', () => {
     expect(fetchImpl.mock.calls[0][0]).toMatch(/^\/api\/calendar\?start=/);
   });
 
+  it('retains per-calendar failures and ignores events for unavailable calendars', async () => {
+    const calendars = [{ id: 'a' }, { id: 'b' }];
+    const events = calendars.map(c => ({ id: `${c.id}:1`, calendarId: c.id, start: '2026-09-08T12:00:00Z' }));
+    const data = await loadCalendarData({ fetchImpl: vi.fn().mockResolvedValue(json({
+      calendars, events, partial: true, failedCalendarIds: ['b', 'b', 'not-listed'],
+    })) });
+    expect(data.calendars).toEqual(calendars);
+    expect(data.failedCalendarIds).toEqual(['b']);
+    expect(data.partial).toBe(true);
+    expect(data.events.map(e => e.calendarId)).toEqual(['a']);
+  });
+
+  it('distinguishes a fully unavailable result from a successful empty schedule', async () => {
+    const calendars = [{ id: 'a' }, { id: 'b' }];
+    const load = body => loadCalendarData({ fetchImpl: vi.fn().mockResolvedValue(json(body)) });
+    const failed = await load({ calendars, events: [], partial: true, failedCalendarIds: ['a', 'b'] });
+    expect(failed.failedCalendarIds).toEqual(['a', 'b']);
+    expect(failed.partial).toBe(true);
+    const empty = await load({ calendars, events: [], partial: false, failedCalendarIds: [] });
+    expect(empty.partial).toBe(false);
+    expect(empty.failedCalendarIds).toEqual([]);
+    expect(empty.events).toEqual([]);
+  });
+
   it('surfaces safe API errors for the loading state', async () => {
     // A genuine live failure (not a missing-credentials case) must reach the
     // caller so the retryable error state is shown rather than silently
@@ -68,6 +92,8 @@ describe('calendar API data loading', () => {
     const data = await loadCalendarData({ fetchImpl, mockProvider });
 
     expect(data.source).toBe('mock');
+    expect(data.partial).toBe(false);
+    expect(data.failedCalendarIds).toEqual([]);
     expect(data.calendars).toEqual([{ id: 'demo', name: 'Demo' }]);
     expect(data.events).toHaveLength(1);
     expect(mockProvider).toHaveBeenCalledOnce();
@@ -91,3 +117,4 @@ function json(body, status = 200) {
     headers: { 'Content-Type': 'application/json' },
   });
 }
+

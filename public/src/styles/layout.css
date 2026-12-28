@@ -83,11 +83,39 @@ button {
 .calendar-content {
   min-height: 0;
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
+.calendar-content .month-accordion {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.calendar-content .month-accordion[hidden],
+.calendar-notice[hidden],
 .calendar-content[hidden],
 .calendar-status[hidden] {
-  display: none;
+  display: none !important;
+}
+
+/* Keep refresh warnings visible even when the idle toolbar fades away. */
+.calendar-notice {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+  background: var(--toolbar-bg);
+  color: var(--soft);
+  font-size: 11px;
+  text-align: center;
+}
+
+.calendar-notice[data-state="unavailable"] {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
 }
 
 .calendar-status {
@@ -225,6 +253,16 @@ button {
   background: rgba(13, 21, 30, .35);
 }
 
+.calendar-filter.is-unavailable-calendar {
+  border-style: dashed;
+}
+
+.calendar-unavailable-label {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
 .calendar-dot {
   width: 8px;
   height: 8px;
@@ -309,3 +347,4 @@ button {
   .app-toolbar { padding-inline: 6px; }
   .calendar-filter { padding-inline: 6px; }
 }
+
