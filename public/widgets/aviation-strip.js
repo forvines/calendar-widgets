@@ -1,8 +1,9 @@
-import { metarCategory } from './aviation-core.js';
+import { categoryFromForecast, metarCategory, tafStatus } from './aviation-core.js';
 import { MOCK_AVIATION } from './aviation-mock.js';
 
 const METAR_REFRESH_MS = 30 * 60 * 1000;
 const TAF_REFRESH_MS = 4 * 60 * 60 * 1000;
+const REPORT_AGE_CHECK_MS = 60 * 1000;
 const INTERACTION_FLOOR_MS = 5 * 60 * 1000; // client-side floor; server enforces its own
 const params = new URLSearchParams(window.location.search);
 const ACCESS_TOKEN = params.get('k') || '';
@@ -36,7 +37,7 @@ async function loadType(type, { force = false } = {}) {
   strip.classList.remove('is-error');
 
   if (MOCK) {
-    if (!type || type === 'metar') { metarRows = buildMetar(MOCK_AVIATION); lastMetarFetch = Date.now(); }
+    if (!type || type === 'metar') { metarRows = buildMetar({ metar: MOCK_AVIATION.metar.map(m => ({ ...m, observed: new Date().toISOString() })) }); lastMetarFetch = Date.now(); }
     if (!type || type === 'taf') { tafRows = buildTaf(MOCK_AVIATION); }
     render();
     return;
@@ -53,6 +54,10 @@ async function loadType(type, { force = false } = {}) {
     console.error(err);
     strip.classList.add('is-error');
     errorText.textContent = err.message || 'Unavailable';
+    if (type === 'taf' && !tafRows.length) {
+      tafRows = buildTaf({});
+      render();
+    }
   }
 }
 
@@ -61,25 +66,67 @@ function buildMetar(body) {
   const stations = (Array.isArray(body.metar) ? body.metar : []).map(m => ({
     icao: m.icao || '—',
     category: metarCategory(m),
+    report: m,
   }));
   return stations.length ? [{ kind: 'METAR', stations }] : [];
 }
 
+// Reevaluate age even if a network error prevents the next METAR fetch.
+// Only redraw when a displayed category changes, preserving scroll otherwise.
+function refreshMetarCategories() {
+  let changed = false;
+  for (const row of metarRows) {
+    for (const station of row.stations) {
+      const category = metarCategory(station.report);
+      if (category !== station.category) {
+        station.category = category;
+        changed = true;
+      }
+    }
+  }
+  if (changed) render();
+}
+
 function buildTaf(body) {
-  return (Array.isArray(body.taf) ? body.taf : []).map(t => {
-    const sections = Array.isArray(t.forecast) ? t.forecast : [];
-    const periods = sections.map(sec => ({
-      category: metarCategory({ visibility: sec.visibility, clouds: sec.clouds }),
-      time: transitionTime(sec),
-    }));
+  const reports = Array.isArray(body.taf) ? body.taf : [];
+  // Keep configured stations visible even when AWC returns 204/no bulletin.
+  const stations = Array.isArray(body.stations?.taf) ? body.stations.taf : ['KTCM'];
+  const now = Date.now();
+  return stations.map(icao => {
+    const candidates = reports.filter(t => t.icao === icao);
+    // Prefer a current bulletin if the provider sends overlapping periods.
+    const report = candidates.find(t => tafStatus(t, now) === 'CURRENT') || candidates[0];
+    const sections = Array.isArray(report?.forecast) ? report.forecast : [];
     return {
       kind: 'TAF',
-      icao: t.icao || '—',
-      periods,
-      raw: t.raw_text || '',
+      icao,
+      report,
+      status: tafStatus(report, now),
+      periods: sections.map(sec => ({
+        category: categoryFromForecast(sec),
+        time: transitionTime(sec),
+      })),
     };
   });
 }
+
+function refreshTafValidity() {
+  let changed = false;
+  for (const row of tafRows) {
+    const status = tafStatus(row.report);
+    if (row.status !== status) {
+      row.status = status;
+      changed = true;
+    }
+  }
+  if (changed) render();
+}
+
+const TAF_STATUS_TEXT = {
+  NO_FORECAST: 'No forecast',
+  STALE: 'Stale forecast',
+  NOT_YET_VALID: 'Forecast not yet valid',
+};
 
 // Zulu HH of a forecast section's transition (its start), e.g. "18Z".
 function transitionTime(section) {
@@ -103,9 +150,11 @@ function render() {
       const pills = s.periods.map(p =>
         `<span class="tafpill ${esc(p.category)}">${esc(p.category)}${p.time ? ` <span class="tafpill-t">${esc(p.time)}</span>` : ''}</span>`
       ).join('');
+      const content = s.status === 'CURRENT' && pills ? pills
+        : `<span class="raw">${esc(TAF_STATUS_TEXT[s.status] || 'No forecast')}</span>`;
       row.innerHTML = `
         <span class="icao">${esc(s.icao)}</span>
-        <span class="taf-timeline">${pills || '<span class="raw">No forecast</span>'}</span>
+        <span class="taf-timeline">${content}</span>
       `;
     } else {
       // METAR row: one station pill (ICAO + category) per station.
@@ -129,3 +178,9 @@ loadType('metar');
 loadType('taf');
 window.setInterval(() => loadType('metar'), METAR_REFRESH_MS);
 window.setInterval(() => loadType('taf'), TAF_REFRESH_MS);
+
+window.setInterval(() => {
+  refreshMetarCategories();
+  refreshTafValidity();
+}, REPORT_AGE_CHECK_MS);
+
