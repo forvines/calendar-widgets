@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.19.0 || >=24"
   },
   "scripts": {
     "dev": "wrangler dev",
@@ -16,9 +16,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "eslint": "10.0.3",
+    "eslint": "10.17.0",
     "globals": "17.4.0",
-    "vitest": "4.1.11",
-    "wrangler": "4.127.1"
+    "vitest": "4.1.12",
+    "wrangler": "4.177.0"
   }
 }
