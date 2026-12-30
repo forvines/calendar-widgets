@@ -98,8 +98,9 @@ are configured server-side in `STATIONS`; `/api/aviation` accepts an optional
 
 ## Local development
 
-The widgets do not require a production build. Node.js 22 or newer is used for
-the local Cloudflare Worker server, linting, and automated tests. Install the
+The widgets do not require a production build. Use Node.js 22.19+ (22.x)
+or Node.js 24 or newer for the local Cloudflare Worker server, linting, and
+automated tests. Install the
 development dependencies and start the Worker:
 
 ```bash
