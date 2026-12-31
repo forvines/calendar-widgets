@@ -140,9 +140,9 @@ import {
 
   function renderMoonPhase() {
     const moon = moonPhaseInfo(new Date());
-    const trend = moon.name.includes("Waxing")
+    const trend = (moon.name.includes("Waxing") || moon.name === "First Quarter")
       ? "Waxing"
-      : moon.name.includes("Waning")
+      : (moon.name.includes("Waning") || moon.name === "Last Quarter")
         ? "Waning"
         : moon.name.includes("Full")
           ? "Full"
